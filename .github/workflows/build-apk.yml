@@ -11,6 +11,8 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,8 +50,15 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      - name: Copy APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk kinhtevimo-debug.apk
+
+      - name: Publish APK to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: kinhtevimo-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          tag_name: latest-apk
+          name: Latest Debug APK
+          files: kinhtevimo-debug.apk
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

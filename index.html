@@ -1,0 +1,1805 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Hệ Mặt Trời BTC & Vàng — Mô phỏng Vĩ mô</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #03070e;
+      --bg-deep: #060f1c;
+      --panel-bg: rgba(7, 16, 29, 0.9);
+      --panel-border: rgba(148, 163, 184, 0.26);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 100dvh;
+      background: transparent !important;
+      color: var(--text-primary);
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+    }
+
+    #app-stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 360px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(247, 147, 26, 0.11), transparent 62%),
+        linear-gradient(180deg, #060e1a 0%, #03070e 100%) !important;
+    }
+
+    #macro-canvas {
+      position: absolute;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    #top-ticker {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .hud-glass {
+      pointer-events: auto;
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+    }
+
+    .ticker-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      font-size: 12px;
+      flex-wrap: wrap;
+    }
+
+    #event-banner {
+      pointer-events: none;
+      padding: 6px 12px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #fef08a;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+
+    #event-banner.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #hud-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 12px;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    #hud-layer.is-collapsed #hud-expanded-content {
+      display: none;
+    }
+
+    .hud-toggle-pill {
+      pointer-events: auto;
+      align-self: flex-start;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+      cursor: pointer;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(7, 16, 29, 0.9);
+      border-radius: 999px;
+    }
+
+    #hud-expanded-content {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 70vh;
+      overflow-y: auto;
+    }
+
+    .control-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 8px 13px;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+
+    .pill-btn {
+      appearance: none;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .pill-btn:active { transform: scale(0.95); }
+
+    .speed-btn {
+      appearance: none;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: rgba(30, 41, 59, 0.78);
+      color: #cbd5e1;
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .speed-btn.is-active {
+      border-color: #f7931a;
+      background: rgba(247, 147, 26, 0.24);
+      color: #fef08a;
+    }
+
+    .green-btn { border: 1px solid rgba(74, 222, 128, 0.55); background: rgba(34, 197, 94, 0.18); color: #bbf7d0; }
+    .red-btn { border: 1px solid rgba(248, 113, 113, 0.55); background: rgba(239, 68, 68, 0.18); color: #fecaca; }
+    .gold-btn { border: 1px solid rgba(250, 204, 21, 0.6); background: rgba(250, 204, 21, 0.18); color: #fef08a; }
+    .cyan-btn { border: 1px solid rgba(34, 211, 238, 0.55); background: rgba(34, 211, 238, 0.18); color: #cffafe; }
+    .purple-btn { border: 1px solid rgba(192, 132, 252, 0.55); background: rgba(192, 132, 252, 0.18); color: #e9d5ff; }
+    .orange-btn { border: 1px solid rgba(251, 146, 60, 0.55); background: rgba(251, 146, 60, 0.18); color: #ffedd5; }
+
+    .range-input {
+      width: 78px;
+      accent-color: #f7931a;
+      cursor: pointer;
+      vertical-align: middle;
+    }
+
+    .inspect-pill {
+      padding: 8px 13px;
+      font-size: 12px;
+      line-height: 1.4;
+      max-width: min(100%, 560px);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .inspect-pill.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #app-stage.is-hud-hidden #top-ticker,
+    #app-stage.is-hud-hidden #hud-layer {
+      display: none;
+    }
+
+    #btn-reopen-all-hud {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      z-index: 30;
+      display: none;
+      pointer-events: auto;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fef08a;
+      background: rgba(7, 16, 29, 0.92);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+    }
+
+    #app-stage.is-hud-hidden #btn-reopen-all-hud {
+      display: inline-flex;
+    }
+
+    #floating-inspect-card {
+      position: fixed;
+      left: 12px;
+      bottom: 58px;
+      z-index: 25;
+      max-width: min(92vw, 480px);
+      padding: 9px 13px;
+      font-size: 12px;
+      line-height: 1.4;
+      display: none;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    #floating-inspect-card.is-visible {
+      display: flex;
+    }
+  </style>
+</head>
+<body>
+  <div id="app-stage">
+    <canvas id="macro-canvas" aria-label="Hệ Mặt Trời BTC và Vàng"></canvas>
+
+    <button id="btn-reopen-all-hud" type="button" title="Mở lại cả 2 bảng">📡 Mở 2 bảng</button>
+
+    <div id="top-ticker">
+      <div class="hud-glass ticker-pill">
+        <span style="display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #f7931a; box-shadow: 0 0 10px #f7931a;"></span>
+        <span style="font-size: 12.5px; font-weight: 800; color: #fef08a;">BTC: <span id="btc-price-usd">$45,188</span> <span style="color: #94a3b8; font-weight: 600;">(<span id="btc-price-vnd">1.18 tỷ VNĐ</span>)</span></span>
+        <span style="color: #475569;">|</span>
+        <span style="font-size: 12px; color: #fde047;">XAU: <strong id="gold-price-usd">$3,626</strong></span>
+        <span style="color: #475569;">|</span>
+        <span style="font-size: 12px; color: #67e8f9;">SPX: <strong id="spx-price-usd">$5,880</strong></span>
+        <span style="color: #475569;">|</span>
+        <button id="btn-live-feed" type="button" class="speed-btn is-active" title="Bật/tắt tự động cập nhật giá trực tiếp từ API">📡 Live: Đang bật</button>
+        <button id="btn-sync-now" type="button" class="speed-btn" title="Kéo giá hiện tại ngay lập tức">↻ Sync</button>
+        <button id="btn-real-day" type="button" class="speed-btn" title="Đồng bộ theo thời gian thực, tắt drift giả lập">📅 1 ngày thực</button>
+        <span id="live-status-text" style="font-size: 11px; color: #94a3b8;">Nguồn: Đang khởi tạo</span>
+        <span style="color: #475569;">|</span>
+        <button id="btn-switch-system" type="button" class="speed-btn is-active" title="Chuyển đổi giữa Hệ BTC, Hệ Vàng và Hệ Chứng khoán">☀️ Hệ: BTC</button>
+        <button id="btn-stock-system" type="button" class="speed-btn" title="Chuyển thẳng sang Hệ Mặt Trời Chứng khoán (S&P 500)">📈 Hệ Chứng khoán</button>
+        <button id="btn-back-btc" type="button" class="speed-btn" title="Chuyển nhanh giữa Hệ BTC và Hệ Vàng">🪙 Về Hệ Vàng</button>
+        <span style="color: #475569;">|</span>
+        <span style="font-size: 12px; color: #cbd5e1;">Lực chính: <strong id="dominant-force-val" style="color: #38bdf8;">Fed/M2</strong></span>
+        <span style="color: #475569;">|</span>
+        <span style="font-size: 12px; color: #cbd5e1;">Fear &amp; Greed: <strong id="fear-greed-val" style="color: #4ade80;">58 · Tham lam</strong></span>
+        <span style="color: #475569;">|</span>
+        <span style="font-size: 12px; color: #94a3b8;">Năm <strong id="year-counter" style="color: #38bdf8;">1</strong> · Ngày <strong id="day-counter" style="color: #fef08a;">0</strong>/365</span>
+        <button id="btn-day-prev" type="button" class="speed-btn" title="Lùi 1 ngày">-1ng</button>
+        <button id="btn-day-next" type="button" class="speed-btn" title="Tiến 1 ngày">+1ng</button>
+        <button id="btn-day-month" type="button" class="speed-btn" title="Tiến 30 ngày">+30ng</button>
+        <button id="btn-close-all-hud" type="button" class="speed-btn" title="Đóng cả thanh giá và bảng điều khiển">✕ Đóng 2 bảng</button>
+      </div>
+      <div id="event-banner" class="hud-glass"></div>
+    </div>
+
+    <div id="floating-inspect-card" class="hud-glass" aria-live="polite">
+      <div style="flex: 1; min-width: 0;">
+        <strong id="float-inspect-title" style="color: #fef08a;"></strong>
+        <span id="float-inspect-desc" style="color: #cbd5e1; margin-left: 6px;"></span>
+      </div>
+      <button id="btn-close-inspect" type="button" class="speed-btn" aria-label="Đóng thẻ">✕</button>
+    </div>
+
+    <div id="hud-layer" class="is-collapsed">
+      <button id="btn-toggle-hud" type="button" class="hud-toggle-pill" aria-expanded="false">
+        <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #f7931a;"></span>
+        <span id="toggle-hud-label">Bảng điều khiển</span>
+        <span id="toggle-hud-chevron" style="color: #94a3b8; font-size: 11px;">▲</span>
+      </button>
+
+      <div id="hud-expanded-content">
+        <div id="inspect-pill" class="hud-glass inspect-pill" aria-live="polite">
+          <strong id="inspect-title" style="color: #fef08a;"></strong>
+          <span id="inspect-desc" style="color: #cbd5e1; margin-left: 6px;"></span>
+        </div>
+
+        <div id="impact-history-panel" class="hud-glass control-bar" style="flex-direction: column; align-items: stretch; gap: 6px; max-height: 150px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <strong style="color: #fef08a; font-size: 11.5px;">📜 Lịch sử tác động trực tiếp</strong>
+            <button type="button" id="btn-clear-history" class="speed-btn" style="padding: 2px 8px; font-size: 10.5px;">Xóa lịch sử</button>
+          </div>
+          <div id="impact-history-list" style="display: flex; flex-direction: column; gap: 4px; max-height: 104px; overflow-y: auto; font-size: 11px; color: #cbd5e1;">
+            <div style="color: #64748b;">Chưa có tác động nào được ghi nhận.</div>
+          </div>
+        </div>
+
+        <div class="hud-glass control-bar">
+          <button type="button" class="pill-btn green-btn" id="btn-sc-liquidity">💧 Bơm thanh khoản</button>
+          <button type="button" class="pill-btn cyan-btn" id="btn-sc-stable">🪙 Đúc Stablecoin / Nới pháp lý</button>
+          <button type="button" class="pill-btn orange-btn" id="btn-sc-dxy">💵 DXY &amp; Lợi suất thực tăng</button>
+          <button type="button" class="pill-btn red-btn" id="btn-sc-war">⚔ Chiến tranh / Dầu tăng</button>
+          <button type="button" class="pill-btn purple-btn" id="btn-sc-outage">🔌 Sự cố sàn / Sổ lệnh</button>
+          <button type="button" class="pill-btn gold-btn" id="btn-sc-halving">⚡ Cú sốc Halving</button>
+          <button type="button" class="pill-btn cyan-btn" id="btn-sc-earnings">📊 Bùng nổ EPS &amp; AI</button>
+          <button type="button" class="pill-btn red-btn" id="btn-sc-tariff">🏛 Thuế quan &amp; VIX vọt</button>
+          <span style="color: #475569;">|</span>
+          <button type="button" class="speed-btn" data-days="0">Dừng</button>
+          <button type="button" class="speed-btn" data-days="1">1ng/s</button>
+          <button type="button" class="speed-btn is-active" data-days="15">15ng/s</button>
+          <button type="button" class="speed-btn" data-days="60">60ng/s</button>
+          <button type="button" class="pill-btn red-btn" id="btn-reset-all">↺ Reset</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const stage = document.getElementById('app-stage');
+      const canvas = document.getElementById('macro-canvas');
+      const ctx = canvas ? canvas.getContext('2d') : null;
+      if (!stage || !canvas || !ctx) return;
+
+      const hudLayer = document.getElementById('hud-layer');
+      const btnToggleHud = document.getElementById('btn-toggle-hud');
+      const toggleHudLabel = document.getElementById('toggle-hud-label');
+      const toggleHudChevron = document.getElementById('toggle-hud-chevron');
+      const btnCloseAllHud = document.getElementById('btn-close-all-hud');
+      const btnReopenAllHud = document.getElementById('btn-reopen-all-hud');
+      const eventBanner = document.getElementById('event-banner');
+
+      const btcPriceUsdEl = document.getElementById('btc-price-usd');
+      const btcPriceVndEl = document.getElementById('btc-price-vnd');
+      const goldPriceUsdEl = document.getElementById('gold-price-usd');
+      const spxPriceUsdEl = document.getElementById('spx-price-usd');
+      const btnLiveFeed = document.getElementById('btn-live-feed');
+      const btnSyncNow = document.getElementById('btn-sync-now');
+      const btnRealDay = document.getElementById('btn-real-day');
+      const liveStatusTextEl = document.getElementById('live-status-text');
+      const btnSwitchSystem = document.getElementById('btn-switch-system');
+      const btnStockSystem = document.getElementById('btn-stock-system');
+      const btnBackBtc = document.getElementById('btn-back-btc');
+      const dominantForceValEl = document.getElementById('dominant-force-val');
+      const fearGreedValEl = document.getElementById('fear-greed-val');
+      const yearCounterEl = document.getElementById('year-counter');
+      const dayCounterEl = document.getElementById('day-counter');
+      const btnDayPrev = document.getElementById('btn-day-prev');
+      const btnDayNext = document.getElementById('btn-day-next');
+      const btnDayMonth = document.getElementById('btn-day-month');
+
+      const inspectPill = document.getElementById('inspect-pill');
+      const inspectTitleEl = document.getElementById('inspect-title');
+      const inspectDescEl = document.getElementById('inspect-desc');
+      const impactHistoryListEl = document.getElementById('impact-history-list');
+      const btnClearHistory = document.getElementById('btn-clear-history');
+      const floatingInspectCard = document.getElementById('floating-inspect-card');
+      const floatInspectTitleEl = document.getElementById('float-inspect-title');
+      const floatInspectDescEl = document.getElementById('float-inspect-desc');
+      const btnCloseInspect = document.getElementById('btn-close-inspect');
+
+      const usdFormatter = new Intl.NumberFormat('en-US');
+      let usdToVndRate = 26125;
+      const formatVndBillion = (usd) => `${((usd * usdToVndRate) / 1e9).toFixed(2)} tỷ VNĐ`;
+
+      const impactHistory = [];
+      const MAX_IMPACT_HISTORY = 25;
+      const entityMetricHistory = new Map();
+      const MAX_ENTITY_METRIC_HISTORY = 6;
+
+      function getTodayDateKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function getYesterdayDateKey() {
+        const now = new Date();
+        now.setDate(now.getDate() - 1);
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseNumericMetric(metricText) {
+        if (!metricText || typeof metricText !== 'string') return null;
+        const match = metricText.match(/[-+]?\d[\d,]*(?:\.\d+)?/);
+        if (!match) return null;
+        const num = parseFloat(match[0].replace(/,/g, ''));
+        return Number.isFinite(num) ? num : null;
+      }
+
+      function recordEntityMetricSnapshot(id, metricText) {
+        if (!id || !metricText) return;
+        const dateKey = getTodayDateKey();
+        let entry = entityMetricHistory.get(id);
+        if (!entry || entry.dateKey !== dateKey) {
+          entry = { dateKey, items: [] };
+          entityMetricHistory.set(id, entry);
+        }
+        const arr = entry.items;
+        const last = arr[arr.length - 1];
+        if (!last || last.value !== metricText) {
+          const time = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+          const num = parseNumericMetric(metricText);
+          if (last && typeof last.num === 'number' && typeof num === 'number' && num > last.num) {
+            spawnFloatingPlusOne(id);
+          }
+          arr.push({ value: metricText, time, num });
+          if (arr.length > MAX_ENTITY_METRIC_HISTORY) arr.shift();
+        }
+      }
+
+      function renderImpactHistory() {
+        if (!impactHistoryListEl) return;
+        if (impactHistory.length === 0) {
+          impactHistoryListEl.innerHTML = '<div style="color: #64748b;">Chưa có tác động nào được ghi nhận.</div>';
+          return;
+        }
+        impactHistoryListEl.innerHTML = impactHistory
+          .map((item) => `<div style="display:flex; justify-content:space-between; gap:8px; padding:3px 6px; border-radius:8px; background:rgba(15,23,42,0.65); border:1px solid rgba(148,163,184,0.14);"><span style="color:${item.color};">${item.text}</span><span style="color:#64748b; white-space:nowrap; font-size:10px;">${item.time}</span></div>`)
+          .join('');
+      }
+
+      function addImpactHistory(text, color = '#fef08a') {
+        const time = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const sysLabel = state.activeSystem === 'gold' ? 'XAU' : (state.activeSystem === 'stock' ? 'SPX' : 'BTC');
+        const activePrice = state.activeSystem === 'gold'
+          ? state.goldSystem.sun.priceUsd
+          : (state.activeSystem === 'stock' ? state.stockSystem.sun.priceUsd : state.sun.priceUsd);
+        impactHistory.unshift({
+          text: `[${sysLabel} $${usdFormatter.format(Math.round(activePrice))}] ${text}`,
+          color,
+          time
+        });
+        if (impactHistory.length > MAX_IMPACT_HISTORY) impactHistory.pop();
+        renderImpactHistory();
+      }
+
+      let bannerTimer = null;
+      function showEventBanner(text, color = '#fef08a') {
+        if (!eventBanner) return;
+        eventBanner.textContent = text;
+        eventBanner.style.color = color;
+        eventBanner.classList.add('is-visible');
+        addImpactHistory(text, color);
+        if (bannerTimer) clearTimeout(bannerTimer);
+        bannerTimer = setTimeout(() => eventBanner.classList.remove('is-visible'), 3600);
+      }
+
+      function createInitialStateData() {
+        return {
+          sun: {
+            id: 'btc_sun',
+            name: 'Mặt Trời BTC (Bitcoin)',
+            shortLabel: 'BTC',
+            priceUsd: 45188,
+            targetPriceUsd: 45188,
+            marketCapB: 898,
+            x: 0,
+            y: 0,
+            radius: 5.0,
+            rgb: { r: 247, g: 147, b: 26 }
+          },
+          planets: [
+            { id: 'fed_liquidity', name: 'Thanh khoản Fed / M2', shortLabel: 'Fed/M2', orbitA: 118, orbitB: 78, angle: 0.2, baseOmega: 0.42, radius: 4.2, rgb: { r: 56, g: 189, b: 248 }, coreColor: '#e0f2fe', trail: [], x: 0, y: 0 },
+            { id: 'etf_treasury', name: 'ETF & Kho bạc', shortLabel: 'ETF', orbitA: 162, orbitB: 108, angle: 1.5, baseOmega: 0.31, radius: 4.0, rgb: { r: 74, g: 222, b: 128 }, coreColor: '#dcfce7', trail: [], x: 0, y: 0 },
+            { id: 'leverage_sentiment', name: 'Đòn bẩy Phái sinh', shortLabel: 'Đòn bẩy', orbitA: 205, orbitB: 136, angle: 2.8, baseOmega: 0.25, radius: 3.8, rgb: { r: 192, g: 132, b: 252 }, coreColor: '#f3e8ff', trail: [], x: 0, y: 0 },
+            { id: 'energy_war', name: 'Năng lượng / Chiến tranh', shortLabel: 'CPI/Chiến', orbitA: 248, orbitB: 164, angle: 4.1, baseOmega: 0.2, radius: 4.1, rgb: { r: 248, g: 113, b: 113 }, coreColor: '#fee2e2', trail: [], x: 0, y: 0 },
+            { id: 'tech_halving', name: 'Halving & AI/Lượng tử', shortLabel: 'Halving', orbitA: 288, orbitB: 188, angle: 5.3, baseOmega: 0.16, radius: 3.7, rgb: { r: 250, g: 204, b: 21 }, coreColor: '#fef9c3', trail: [], x: 0, y: 0 },
+            { id: 'dxy_real_yield', name: 'DXY & Lợi suất thực', shortLabel: 'DXY', orbitA: 326, orbitB: 212, angle: 0.9, baseOmega: 0.13, radius: 3.9, rgb: { r: 34, g: 211, b: 238 }, coreColor: '#cffafe', trail: [], x: 0, y: 0 },
+            { id: 'stable_reg_liquidity', name: 'Stablecoin & Pháp lý', shortLabel: 'Stable', orbitA: 364, orbitB: 236, angle: 3.5, baseOmega: 0.11, radius: 3.8, rgb: { r: 251, g: 146, b: 60 }, coreColor: '#ffedd5', trail: [], x: 0, y: 0 }
+          ],
+          moons: [
+            { id: 'moon_gold_usd', name: 'Vàng & USD Trú ẩn', planetId: 'energy_war', orbitR: 26, angle: 0.4, baseOmega: 1.9, radius: 2.4, rgb: { r: 250, g: 204, b: 21 }, trail: [], x: 0, y: 0 },
+            { id: 'moon_tips', name: 'Lợi suất TIPS', planetId: 'dxy_real_yield', orbitR: 22, angle: 2.1, baseOmega: 2.2, radius: 2.0, rgb: { r: 148, g: 163, b: 184 }, trail: [], x: 0, y: 0 },
+            { id: 'moon_whales', name: 'Cá voi / LTH', planetId: 'tech_halving', orbitR: 24, angle: 4.0, baseOmega: 1.7, radius: 2.1, rgb: { r: 74, g: 222, b: 128 }, trail: [], x: 0, y: 0 },
+            { id: 'moon_custody', name: 'Custody & Sổ lệnh', planetId: 'stable_reg_liquidity', orbitR: 22, angle: 5.2, baseOmega: 2.0, radius: 2.0, rgb: { r: 192, g: 132, b: 252 }, trail: [], x: 0, y: 0 }
+          ]
+        };
+      }
+
+      function createGoldSystemData() {
+        return {
+          sun: {
+            id: 'xau_sun',
+            name: 'Mặt Trời Vàng (XAU)',
+            shortLabel: 'XAU',
+            priceUsd: 3626,
+            targetPriceUsd: 3626,
+            marketCapB: 24600,
+            x: 0,
+            y: 0,
+            radius: 7.5,
+            rgb: { r: 250, g: 204, b: 21 }
+          },
+          planets: [
+            { id: 'gold_real_yield', name: 'Lợi suất thực (TIPS)', shortLabel: 'TIPS', orbitA: 128, orbitB: 84, angle: 0.5, baseOmega: 0.36, radius: 4.1, rgb: { r: 248, g: 113, b: 113 }, coreColor: '#fee2e2', trail: [], x: 0, y: 0 },
+            { id: 'gold_cb_buying', name: 'NHTW & Dự trữ', shortLabel: 'NHTW', orbitA: 178, orbitB: 118, angle: 1.9, baseOmega: 0.28, radius: 4.2, rgb: { r: 74, g: 222, b: 128 }, coreColor: '#dcfce7', trail: [], x: 0, y: 0 },
+            { id: 'gold_dxy', name: 'Chỉ số USD (DXY)', shortLabel: 'DXY', orbitA: 230, orbitB: 152, angle: 3.3, baseOmega: 0.22, radius: 4.0, rgb: { r: 56, g: 189, b: 248 }, coreColor: '#e0f2fe', trail: [], x: 0, y: 0 },
+            { id: 'gold_war_inflation', name: 'Chiến tranh & CPI', shortLabel: 'CPI/Chiến', orbitA: 282, orbitB: 184, angle: 4.7, baseOmega: 0.17, radius: 4.2, rgb: { r: 251, g: 146, b: 60 }, coreColor: '#ffedd5', trail: [], x: 0, y: 0 },
+            { id: 'gold_etf_physical', name: 'ETF Vàng & Vật chất', shortLabel: 'ETF Vàng', orbitA: 332, orbitB: 214, angle: 5.8, baseOmega: 0.13, radius: 3.8, rgb: { r: 192, g: 132, b: 252 }, coreColor: '#f3e8ff', trail: [], x: 0, y: 0 }
+          ],
+          moons: [
+            { id: 'gmoon_swap', name: 'Lãi suất hoán đổi', planetId: 'gold_real_yield', orbitR: 22, angle: 1.0, baseOmega: 2.0, radius: 2.0, rgb: { r: 226, g: 232, b: 240 }, trail: [], x: 0, y: 0 },
+            { id: 'gmoon_jewelry', name: 'Nhu cầu trang sức', planetId: 'gold_etf_physical', orbitR: 24, angle: 3.2, baseOmega: 1.8, radius: 2.1, rgb: { r: 254, g: 240, b: 138 }, trail: [], x: 0, y: 0 },
+            { id: 'gmoon_btc_link', name: 'Tương quan BTC (Crypto)', planetId: 'gold_dxy', orbitR: 26, angle: 5.1, baseOmega: 1.5, radius: 2.4, rgb: { r: 247, g: 147, b: 26 }, trail: [], x: 0, y: 0 }
+          ]
+        };
+      }
+
+      function createStockSystemData() {
+        return {
+          sun: {
+            id: 'spx_sun',
+            name: 'Mặt Trời Chứng khoán (S&P 500)',
+            shortLabel: 'SPX',
+            priceUsd: 5880,
+            targetPriceUsd: 5880,
+            marketCapB: 49500,
+            x: 0,
+            y: 0,
+            radius: 7.5,
+            rgb: { r: 34, g: 211, b: 238 }
+          },
+          planets: [
+            { id: 'stock_earnings', name: 'Lợi nhuận doanh nghiệp (EPS)', shortLabel: 'EPS', orbitA: 124, orbitB: 82, angle: 0.3, baseOmega: 0.38, radius: 4.2, rgb: { r: 74, g: 222, b: 128 }, coreColor: '#dcfce7', trail: [], x: 0, y: 0 },
+            { id: 'stock_fed_yield', name: 'Lãi suất Fed & Trái phiếu', shortLabel: 'Fed/Bond', orbitA: 174, orbitB: 114, angle: 1.6, baseOmega: 0.3, radius: 4.1, rgb: { r: 56, g: 189, b: 248 }, coreColor: '#e0f2fe', trail: [], x: 0, y: 0 },
+            { id: 'stock_ai_capex', name: 'AI & Chi tiêu vốn (CapEx)', shortLabel: 'AI/CapEx', orbitA: 224, orbitB: 146, angle: 2.9, baseOmega: 0.24, radius: 4.0, rgb: { r: 192, g: 132, b: 252 }, coreColor: '#f3e8ff', trail: [], x: 0, y: 0 },
+            { id: 'stock_cpi_tariff', name: 'Lạm phát & Thuế quan', shortLabel: 'CPI/Thuế', orbitA: 274, orbitB: 178, angle: 4.2, baseOmega: 0.18, radius: 4.1, rgb: { r: 248, g: 113, b: 113 }, coreColor: '#fee2e2', trail: [], x: 0, y: 0 },
+            { id: 'stock_credit_flow', name: 'Tín dụng & Dòng vốn ETF', shortLabel: 'Tín dụng', orbitA: 324, orbitB: 210, angle: 5.4, baseOmega: 0.14, radius: 3.8, rgb: { r: 251, g: 146, b: 60 }, coreColor: '#ffedd5', trail: [], x: 0, y: 0 }
+          ],
+          moons: [
+            { id: 'smoon_buyback', name: 'Mua lại cổ phiếu (Buyback)', planetId: 'stock_earnings', orbitR: 22, angle: 0.8, baseOmega: 2.1, radius: 2.0, rgb: { r: 134, g: 239, b: 172 }, trail: [], x: 0, y: 0 },
+            { id: 'smoon_vix', name: 'Biến động VIX & Phái sinh', planetId: 'stock_credit_flow', orbitR: 24, angle: 3.5, baseOmega: 1.9, radius: 2.1, rgb: { r: 244, g: 114, b: 182 }, trail: [], x: 0, y: 0 },
+            { id: 'smoon_macro_index', name: 'Hệ danh mục Vĩ mô (DXY/XAU)', planetId: 'stock_fed_yield', orbitR: 23, angle: 5.2, baseOmega: 1.7, radius: 2.2, rgb: { r: 250, g: 204, b: 21 }, trail: [], x: 0, y: 0 }
+          ]
+        };
+      }
+
+      const initialData = createInitialStateData();
+      const state = {
+        width: 800,
+        height: 600,
+        dpr: Math.min(window.devicePixelRatio || 1, 1.25),
+        scale: 1,
+        activeSystem: 'btc',
+        liveFeedEnabled: true,
+        realDayMode: false,
+        liveSourceLabel: 'Khởi tạo',
+        sun: initialData.sun,
+        planets: initialData.planets,
+        moons: initialData.moons,
+        goldSystem: createGoldSystemData(),
+        stockSystem: createStockSystemData(),
+        stars: [],
+        capitalFlows: [],
+        mergeWaves: [],
+        floatingPlusOnes: [],
+        flowSpawnAcc: 0,
+        selectedItem: null,
+        hoveredItem: null,
+        yearIndex: 1,
+        dayProgress: 0,
+        daysPerSecond: 15,
+        fearGreed: 58,
+        fedRate: 4.5,
+        etfFlow: 120,
+        leverage: 55,
+        inflation: 3.2,
+        dxy: 104.5,
+        realYield: 1.9,
+        stableFlow: 140,
+        regScore: 15,
+        vix: 16,
+        peRatio: 22.5,
+        warActive: false,
+        outageTimer: 0,
+        quantumFudTimer: 0,
+        orbitStretch: 0
+      };
+
+      let isFetchingLive = false;
+
+      async function fetchJsonWithTimeout(url, timeoutMs = 6000) {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        try {
+          const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+          if (!res || !res.ok) return null;
+          return await res.json();
+        } catch (_) {
+          return null;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+
+      function findEntityCoordsById(id) {
+        const sys = getActiveSystemObjects();
+        if (sys.sun.id === id) return sys.sun;
+        return sys.planets.find((p) => p.id === id) || sys.moons.find((m) => m.id === id) || null;
+      }
+
+      function spawnFloatingPlusOne(id) {
+        const target = findEntityCoordsById(id);
+        if (!target || !target.x || !target.y) return;
+        state.floatingPlusOnes.push({
+          id,
+          x: target.x + (target.radius || 4) + 10,
+          y: target.y - 6,
+          vy: -28,
+          alpha: 1,
+          life: 0,
+          maxLife: 1.05
+        });
+        if (state.floatingPlusOnes.length > 36) state.floatingPlusOnes.shift();
+      }
+
+      async function fetchBtcUsdLive() {
+        try {
+          const data = await fetchJsonWithTimeout('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd');
+          const price = Number(data && data.bitcoin && data.bitcoin.usd);
+          if (Number.isFinite(price) && price > 1000) return { price, source: 'CoinGecko' };
+        } catch (_) {}
+        try {
+          const data = await fetchJsonWithTimeout('https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT');
+          const price = Number(data && data.price);
+          if (Number.isFinite(price) && price > 1000) return { price, source: 'Binance' };
+        } catch (_) {}
+        try {
+          const data = await fetchJsonWithTimeout('https://api.coinbase.com/v2/prices/BTC-USD/spot');
+          const price = Number(data && data.data && data.data.amount);
+          if (Number.isFinite(price) && price > 1000) return { price, source: 'Coinbase' };
+        } catch (_) {}
+        return null;
+      }
+
+      async function fetchGoldUsdLive() {
+        try {
+          const data = await fetchJsonWithTimeout('https://api.coingecko.com/api/v3/simple/price?ids=pax-gold&vs_currencies=usd');
+          const price = Number(data && data['pax-gold'] && data['pax-gold'].usd);
+          if (Number.isFinite(price) && price > 500) return { price, source: 'PAXG/CoinGecko' };
+        } catch (_) {}
+        try {
+          const data = await fetchJsonWithTimeout('https://api.binance.com/api/v3/ticker/price?symbol=PAXGUSDT');
+          const price = Number(data && data.price);
+          if (Number.isFinite(price) && price > 500) return { price, source: 'Binance PAXG' };
+        } catch (_) {}
+        return null;
+      }
+
+      async function fetchUsdVndLive() {
+        try {
+          const data = await fetchJsonWithTimeout('https://open.er-api.com/v6/latest/USD');
+          const rate = Number(data && data.rates && data.rates.VND);
+          if (Number.isFinite(rate) && rate > 15000 && rate < 45000) return rate;
+        } catch (_) {}
+        return null;
+      }
+
+      async function fetchStockIndexLive() {
+        try {
+          const data = await fetchJsonWithTimeout('https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?interval=1d&range=1d');
+          const meta = data && data.chart && data.chart.result && data.chart.result[0] && data.chart.result[0].meta;
+          const price = Number(meta && meta.regularMarketPrice);
+          if (Number.isFinite(price) && price > 1500) return { price, source: 'Yahoo ^GSPC' };
+        } catch (_) {}
+        return null;
+      }
+
+      async function fetchLivePrices() {
+        if (isFetchingLive) return;
+        isFetchingLive = true;
+        if (liveStatusTextEl) liveStatusTextEl.textContent = 'Nguồn: Đang đồng bộ...';
+        try {
+          const [btcRes, goldRes, stockRes, fxRate] = await Promise.all([
+            fetchBtcUsdLive(),
+            fetchGoldUsdLive(),
+            fetchStockIndexLive(),
+            fetchUsdVndLive()
+          ]);
+          const sources = [];
+          if (fxRate) { usdToVndRate = fxRate; sources.push(`FX ${fxRate.toFixed(0)}`); }
+          if (btcRes) {
+            state.sun.targetPriceUsd = btcRes.price;
+            state.sun.priceUsd += (btcRes.price - state.sun.priceUsd) * 0.7;
+            state.sun.marketCapB = (btcRes.price / 45188) * 898;
+            sources.push(`BTC:${btcRes.source}`);
+          }
+          if (goldRes) {
+            state.goldSystem.sun.targetPriceUsd = goldRes.price;
+            state.goldSystem.sun.priceUsd += (goldRes.price - state.goldSystem.sun.priceUsd) * 0.7;
+            state.goldSystem.sun.marketCapB = (goldRes.price / 3626) * 24600;
+            sources.push(`XAU:${goldRes.source}`);
+          }
+          if (stockRes) {
+            state.stockSystem.sun.targetPriceUsd = stockRes.price;
+            state.stockSystem.sun.priceUsd += (stockRes.price - state.stockSystem.sun.priceUsd) * 0.7;
+            state.stockSystem.sun.marketCapB = (stockRes.price / 5880) * 49500;
+            sources.push(`SPX:${stockRes.source}`);
+          }
+          const timeStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          if (sources.length > 0) {
+            state.liveSourceLabel = `${sources.join(' · ')} (${timeStr})`;
+            if (liveStatusTextEl) {
+              liveStatusTextEl.textContent = `Nguồn: ${state.liveSourceLabel}`;
+              liveStatusTextEl.style.color = '#4ade80';
+            }
+          } else {
+            state.liveSourceLabel = `Offline/Fallback (${timeStr})`;
+            if (liveStatusTextEl) {
+              liveStatusTextEl.textContent = 'Nguồn: Fallback';
+              liveStatusTextEl.style.color = '#fb923c';
+            }
+          }
+        } finally {
+          isFetchingLive = false;
+        }
+      }
+
+      function syncCanvasSize() {
+        const rect = stage.getBoundingClientRect();
+        state.width = Math.max(rect.width || window.innerWidth, 320);
+        state.height = Math.max(rect.height || window.innerHeight, 360);
+        state.dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+        canvas.width = Math.floor(state.width * state.dpr);
+        canvas.height = Math.floor(state.height * state.dpr);
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        const fitScaleX = (state.width * 0.44) / 364;
+        const fitScaleY = (state.height * 0.34) / 236;
+        state.scale = Math.max(0.42, Math.min(1.05, Math.min(fitScaleX, fitScaleY)));
+      }
+
+      function getActiveSystemObjects() {
+        if (state.activeSystem === 'gold') {
+          return { sun: state.goldSystem.sun, planets: state.goldSystem.planets, moons: state.goldSystem.moons };
+        }
+        if (state.activeSystem === 'stock') {
+          return { sun: state.stockSystem.sun, planets: state.stockSystem.planets, moons: state.stockSystem.moons };
+        }
+        return { sun: state.sun, planets: state.planets, moons: state.moons };
+      }
+
+      function spawnWave(x, y, maxRadius, rgb, lineWidth = 2) {
+        state.mergeWaves.push({ x, y, radius: 6, maxRadius, alpha: 0.9, rgb, lineWidth });
+      }
+
+      function spawnCapitalFlow(fromObj, toObj, rgb, speed = 0.85) {
+        if (!fromObj || !toObj || state.capitalFlows.length > 48) return;
+        state.capitalFlows.push({ fromX: fromObj.x, fromY: fromObj.y, toX: toObj.x, toY: toObj.y, t: 0, speed, rgb });
+      }
+
+      function computeNetForceScore() {
+        return (4.5 - state.fedRate) * 7.5 + state.etfFlow / 28 + state.stableFlow / 35 + state.regScore * 0.22
+          - (state.inflation - 3.0) * 6.2 - (state.warActive ? 24 : 0) - (state.dxy - 103.5) * 4.8
+          - (state.realYield - 1.6) * 9.5 - (state.outageTimer > 0 ? 18 : 0) - (state.quantumFudTimer > 0 ? 16 : 0);
+      }
+
+      function computeGoldForceScore() {
+        return (1.8 - state.realYield) * 14 + (104.0 - state.dxy) * 5.2 + (state.warActive ? 22 : 0) + (state.inflation - 3.0) * 7.5 + 10;
+      }
+
+      function getDominantBtcForce() {
+        const factors = [
+          { id: 'fed_liquidity', label: 'Fed/M2', score: (4.5 - state.fedRate) * 7.5 },
+          { id: 'etf_treasury', label: 'ETF', score: state.etfFlow / 28 },
+          { id: 'stable_reg_liquidity', label: 'Stable/Pháp lý', score: state.stableFlow / 35 + state.regScore * 0.22 },
+          { id: 'energy_war', label: 'CPI/Chiến', score: -(state.inflation - 3.0) * 6.2 - (state.warActive ? 24 : 0) },
+          { id: 'dxy_real_yield', label: 'DXY/TIPS', score: -(state.dxy - 103.5) * 4.8 - (state.realYield - 1.6) * 9.5 },
+          { id: 'leverage_sentiment', label: 'Đòn bẩy/Sàn', score: -(state.outageTimer > 0 ? 18 : 0) - (state.quantumFudTimer > 0 ? 16 : 0) }
+        ];
+        factors.sort((a, b) => Math.abs(b.score) - Math.abs(a.score));
+        return factors[0];
+      }
+
+      function computeStockForceScore() {
+        const vixDrag = (state.vix - 16) * 0.95;
+        const peDrag = (state.peRatio - 22) * 1.4;
+        return (4.5 - state.fedRate) * 8.5 + (state.etfFlow / 45) + (state.regScore * 0.25)
+          - (state.inflation - 3.0) * 7.2 - (state.warActive ? 20 : 0) - (state.realYield - 1.6) * 10.5
+          - (state.outageTimer > 0 ? 12 : 0) - vixDrag - peDrag + 8;
+      }
+
+      function switchSystem(systemName) {
+        if (systemName !== 'btc' && systemName !== 'gold' && systemName !== 'stock') return;
+        state.activeSystem = systemName;
+        state.capitalFlows = [];
+        state.selectedItem = null;
+        state.hoveredItem = null;
+        floatingInspectCard.classList.remove('is-visible');
+        const sys = getActiveSystemObjects();
+        btnSwitchSystem.textContent = systemName === 'gold'
+          ? '🪙 Hệ: Vàng (XAU)'
+          : systemName === 'stock'
+            ? '📈 Hệ: Chứng khoán (SPX)'
+            : '☀️ Hệ: BTC';
+        if (btnStockSystem) {
+          btnStockSystem.classList.toggle('is-active', systemName === 'stock');
+        }
+        if (btnBackBtc) {
+          if (systemName === 'btc') {
+            btnBackBtc.textContent = '🪙 Về Hệ Vàng';
+            btnBackBtc.title = 'Chuyển sang Hệ Mặt Trời Vàng (XAU)';
+          } else {
+            btnBackBtc.textContent = '☀️ Về BTC';
+            btnBackBtc.title = 'Quay về Hệ Mặt Trời BTC';
+          }
+        }
+        spawnWave(state.width * 0.5, state.height * 0.46, Math.max(state.width, state.height) * 0.45, sys.sun.rgb, 2.2);
+        showEventBanner(
+          systemName === 'gold'
+            ? '🪙 Hệ Mặt Trời Vàng (XAU)'
+            : systemName === 'stock'
+              ? '📈 Hệ Mặt Trời Chứng khoán (S&P 500)'
+              : '☀️ Hệ Mặt Trời BTC',
+          '#fef08a'
+        );
+        stepSimulation(0);
+        updateInspectUI();
+      }
+
+      function findEntityAt(x, y) {
+        const sys = getActiveSystemObjects();
+        for (let i = sys.moons.length - 1; i >= 0; i--) {
+          const m = sys.moons[i];
+          if (Math.hypot(x - m.x, y - m.y) <= Math.max(m.radius + 11, 15)) return { type: 'moon', data: m };
+        }
+        for (let i = sys.planets.length - 1; i >= 0; i--) {
+          const p = sys.planets[i];
+          if (Math.hypot(x - p.x, y - p.y) <= Math.max(p.radius + 12, 18)) return { type: 'planet', data: p };
+        }
+        if (Math.hypot(x - sys.sun.x, y - sys.sun.y) <= sys.sun.radius + 16) return { type: 'sun', data: sys.sun };
+        return null;
+      }
+
+      function getEntityExplanation(item) {
+        const { data } = item;
+        const details = {
+          btc_sun: {
+            info: `Giá BTC (${state.liveSourceLabel}): $${usdFormatter.format(Math.round(data.priceUsd))} · Vốn hóa: ~$${Math.round(data.marketCapB)}B. Cứ tưởng tượng BTC là "quán cà phê trung tâm" — khách đông hay vắng phụ thuộc vào túi tiền của mọi người xung quanh.`,
+            up: 'Ví dụ: Ai cũng khoe lời crypto → tiền đổ vào mua nhiều → BTC tăng giá.',
+            down: 'Ví dụ: Nghe tin xấu → người ta rút tiền về cất két → BTC giảm giá.'
+          },
+          fed_liquidity: {
+            info: `Lãi suất Fed: ${state.fedRate.toFixed(2)}%. Giống như "vòi nước tiền rẻ" của thế giới — mở to thì tiền tràn ra, siết chặt thì tiền khô lại.`,
+            up: 'Ví dụ: Vòi nước bị siết (lãi suất cao) → gửi ngân hàng đã đủ lời, chẳng ai mang tiền đi mạo hiểm mua BTC → BTC giảm.',
+            down: 'Ví dụ: Mở vòi bơm tiền (hạ lãi suất) → tiền dư thừa chảy sang đất, chứng khoán và BTC → BTC tăng.'
+          },
+          etf_treasury: {
+            info: `Dòng vốn ETF: ${state.etfFlow >= 0 ? '+' : ''}${state.etfFlow}M$/ngày. Giống như các "xe tải của đại gia" chở tiền vào mua gom BTC mỗi ngày.`,
+            up: 'Ví dụ: Mỗi ngày có vài trăm triệu USD mua vào → hàng trên kệ ít dần → BTC tăng.',
+            down: 'Ví dụ: Đại gia bán tháo rút tiền → lực đỡ mất đi → BTC giảm.'
+          },
+          leverage_sentiment: {
+            info: `Đòn bẩy phái sinh: ${state.leverage}%. Giống như "vay nóng để đánh bạc" — ăn đậm nhưng trượt chân là bay tài khoản.`,
+            up: 'Ví dụ: Ai cũng vay 10x–20x để mua → chỉ cần quay đầu là cháy hàng loạt → BTC giảm sốc.',
+            down: 'Ví dụ: Người chơi bớt vay nóng → thị trường bớt "ảo" → BTC giảm bớt cú sập mạnh.'
+          },
+          energy_war: {
+            info: `Lạm phát: ${state.inflation.toFixed(1)}% · Chiến tranh: ${state.warActive ? 'Bật' : 'Tắt'}. Giống như "giá xăng và giá gạo tăng vọt" vì có biến cố ở xa.`,
+            up: 'Ví dụ: Xăng đắt, đi chợ tốn kém → dân giữ tiền mặt lo ăn uống → BTC giảm.',
+            down: 'Ví dụ: Chiến sự lắng dịu, giá xăng hạ → tâm lý nhẹ nhõm → BTC dễ hồi tăng.'
+          },
+          tech_halving: {
+            info: 'Chu kỳ Halving giảm tốc độ cung mới của BTC kết hợp xu hướng công nghệ/AI. Giống như "mỏ vàng bị giảm một nửa sản lượng khai thác".',
+            up: 'Ví dụ: Hàng mới ra lò ít đi một nửa mà người mua vẫn vậy → BTC tăng trung hạn.',
+            down: 'Ví dụ: Thợ đào ít thưởng hơn, nếu giá chưa kịp tăng thì họ có thể phải bán bớt → BTC giảm nhịp điều chỉnh.'
+          },
+          dxy_real_yield: {
+            info: `Chỉ số USD (DXY): ${state.dxy.toFixed(1)} · Lợi suất thực: ${state.realYield.toFixed(1)}%. Giống như "độ hấp dẫn của tờ USD nằm im hưởng lãi".`,
+            up: 'Ví dụ: Cầm USD ngồi im cũng được lãi cao → người ta ngại đổi sang BTC → BTC giảm.',
+            down: 'Ví dụ: Gửi USD ít lời quá → tiền chán nằm im, chạy sang BTC → BTC tăng.'
+          },
+          stable_reg_liquidity: {
+            info: `Dòng vốn Stablecoin: ${state.stableFlow >= 0 ? '+' : ''}${state.stableFlow}M$ · Pháp lý: ${state.regScore >= 0 ? '+' : ''}${state.regScore}. Giống như "tiền mặt xếp sẵn trong ví chờ săn sale" và luật chơi rõ ràng.`,
+            up: 'Ví dụ: Luật mở đường + ví đầy tiền ổn định → chỉ cần tin tốt là bấm mua ngay → BTC tăng.',
+            down: 'Ví dụ: Bị siết luật hoặc rút tiền khỏi ví → hết đạn → BTC giảm.'
+          },
+          moon_gold_usd: {
+            info: 'Đốm đo nhu cầu "chạy vào hầm trú ẩn" (Vàng & USD) khi trời sắp có bão.',
+            up: 'Ví dụ: Nghe tin xấu → ai cũng ôm vàng/USD cho chắc ăn → BTC giảm.',
+            down: 'Ví dụ: Trời quang mây tạnh → tiền chui khỏi hầm trú ẩn để đi kiếm lời → BTC tăng.'
+          },
+          moon_tips: {
+            info: `Lợi suất TIPS (hiện ${state.realYield.toFixed(1)}%) là "tiền lãi thật sau khi trừ trượt giá".`,
+            up: 'Ví dụ: Trái phiếu trả lãi thật cao → giữ BTC không có lãi sẽ thấy tiếc → BTC giảm.',
+            down: 'Ví dụ: Lãi thật thấp hoặc âm → giữ tài sản khan hiếm bớt bị thiệt → BTC tăng.'
+          },
+          moon_whales: {
+            info: 'Cá voi & người giữ lâu năm — nhóm "tay to" có nhiều hàng nhất.',
+            up: 'Ví dụ: Tay to gom về kho lạnh → hàng trôi nổi ít đi → BTC tăng.',
+            down: 'Ví dụ: Tay to xả chốt lời → mưa bán đổ xuống → BTC giảm.'
+          },
+          moon_custody: {
+            info: 'Kho giữ tiền & độ dày sổ lệnh — kiểu như "két sắt có chắc không, quầy giao dịch có bị kẹt không".',
+            up: 'Ví dụ: Két an toàn, khớp lệnh mượt → tổ chức dám bỏ cục tiền lớn → BTC tăng.',
+            down: 'Ví dụ: Sàn lỗi hoặc ít người bán/mua → tâm lý hoảng loạn → BTC giảm.'
+          },
+          xau_sun: {
+            info: `Giá Vàng XAU (${state.liveSourceLabel}): $${usdFormatter.format(Math.round(data.priceUsd))}/oz · Vốn hóa: ~$${Math.round(data.marketCapB)}B. Là "chiếc nhẫn/miếng vàng truyền thống" — lúc loạn lạc người ta hay nhớ tới đầu tiên.`,
+            up: 'Ví dụ: Vàng tăng mạnh vì trú ẩn → hút bớt tiền ngắn hạn → Vàng tăng.',
+            down: 'Ví dụ: Vàng hạ nhiệt → dòng tiền rủi ro quay lại → Vàng giảm.'
+          },
+          gold_real_yield: {
+            info: `Lợi suất thực (TIPS): ${state.realYield.toFixed(1)}%. Vàng không trả lãi, nên luôn bị so kè với trái phiếu.`,
+            up: 'Ví dụ: Trái phiếu trả lãi ngon → vàng dễ bị bán bớt → Vàng giảm.',
+            down: 'Ví dụ: Lãi trái phiếu teo tóp → vàng đỡ bị "mất điểm" → Vàng tăng.'
+          },
+          gold_cb_buying: {
+            info: 'Ngân hàng Trung ương các nước mua vàng dự trữ — giống như "quốc gia tự tích trữ của để dành".',
+            up: 'Ví dụ: Nhiều nước mua ròng liên tục → tạo sàn giá rất cứng cho vàng → Vàng tăng.',
+            down: 'Ví dụ: Các nước bớt mua → vàng thiếu lực đẩy mới → Vàng giảm.'
+          },
+          gold_dxy: {
+            info: `Chỉ số USD (DXY): ${state.dxy.toFixed(1)}. Vàng tính bằng USD nên hai bên hay "đá nhau".`,
+            up: 'Ví dụ: USD tăng vọt → mua vàng tính ra đắt hơn → Vàng giảm.',
+            down: 'Ví dụ: USD yếu đi → vàng rẻ hơn trong mắt thế giới → Vàng tăng.'
+          },
+          gold_war_inflation: {
+            info: `Lạm phát: ${state.inflation.toFixed(1)}% · Chiến tranh: ${state.warActive ? 'Bật' : 'Tắt'}. Càng bất ổn, vàng càng được hỏi thăm.`,
+            up: 'Ví dụ: Tin nóng địa chính trị → dòng tiền trú ẩn chảy mạnh vào vàng → Vàng tăng.',
+            down: 'Ví dụ: Mọi thứ êm đẹp → vàng có thể đi ngang hoặc hạ nhiệt → Vàng giảm.'
+          },
+          gold_etf_physical: {
+            info: 'Quỹ ETF vàng & mua bán vàng miếng/nhẫn ngoài tiệm.',
+            up: 'Ví dụ: Quỹ gom thêm + tiệm vàng cháy hàng → giá vàng leo cao → Vàng tăng.',
+            down: 'Ví dụ: Quỹ rút vốn → đà tăng chậm lại → Vàng giảm.'
+          },
+          gmoon_swap: {
+            info: 'Phí giữ lệnh/vay qua đêm khi đầu cơ vàng.',
+            up: 'Ví dụ: Phí giữ lệnh đắt → dân lướt sóng ngại ôm lâu → Vàng giảm thanh khoản.',
+            down: 'Ví dụ: Phí nhẹ → dễ nuôi sóng hơn.'
+          },
+          gmoon_jewelry: {
+            info: 'Sức mua vàng trang sức (mùa cưới, lễ hội, thu nhập dân).',
+            up: 'Ví dụ: Vào mùa cưới/lễ → có thêm lực mua thật đỡ giá → Vàng tăng.',
+            down: 'Ví dụ: Giá quá cao → dân khất mua trang sức, chờ giảm.'
+          },
+          gmoon_btc_link: {
+            info: `Đốm BTC vệ tinh trong Hệ Vàng: $${usdFormatter.format(Math.round(state.sun.priceUsd))} · ${formatVndBillion(state.sun.priceUsd)}. Dùng để đối chiếu nhanh dòng tiền rủi ro ngay khi đang xem Vàng.`,
+            up: 'Ví dụ: BTC tăng mạnh vì risk-on → có thể hút bớt dòng tiền ngắn hạn của Vàng.',
+            down: 'Ví dụ: BTC giảm mạnh → dòng tiền trú ẩn có thể củng cố thêm cho Vàng.'
+          },
+          spx_sun: {
+            info: `Chỉ số S&P 500 (${state.liveSourceLabel}): ${usdFormatter.format(Math.round(data.priceUsd))} pts · Vốn hóa: ~$${Math.round(data.marketCapB)}B. Giống như "bảng điểm chung của 500 công ty lớn nhất nước Mỹ".`,
+            up: 'Ví dụ: Làm ăn có lãi, kinh tế đều đặn → bảng điểm xanh mướt → SPX tăng.',
+            down: 'Ví dụ: Chi phí đội lên, lãi suất cao → cổ phiếu bị định giá lại → SPX giảm.'
+          },
+          stock_earnings: {
+            info: `Lợi nhuận doanh nghiệp (EPS) · P/E hiện tại: ${state.peRatio.toFixed(1)}x. Là "lãi ròng thực tế" công ty kiếm được.`,
+            up: 'Ví dụ: Bán chạy hơn dự kiến → cổ phiếu có lý do tăng → SPX tăng.',
+            down: 'Ví dụ: Lãi sụt giảm → giá cao cũ trở nên đắt đỏ → SPX giảm.'
+          },
+          stock_fed_yield: {
+            info: `Fed: ${state.fedRate.toFixed(2)}% · Lợi suất thực: ${state.realYield.toFixed(1)}%. Ảnh hưởng trực tiếp tới tiền vay mở rộng của doanh nghiệp.`,
+            up: 'Ví dụ: Vay ngân hàng đắt đỏ → lợi nhuận tương lai bị chiết khấu → SPX giảm.',
+            down: 'Ví dụ: Vay rẻ hơn → dễ mở rộng → SPX tăng.'
+          },
+          stock_ai_capex: {
+            info: 'Tiền đầu tư AI & hạ tầng (CapEx) — kiểu "xây đường cao tốc công nghệ cho tương lai".',
+            up: 'Ví dụ: Đầu tư ra đơn hàng thật → kéo cả nhóm công nghệ đi lên → SPX tăng.',
+            down: 'Ví dụ: Tốn tiền mà chưa thấy lãi → thị trường chốt lời → SPX giảm.'
+          },
+          stock_cpi_tariff: {
+            info: `Lạm phát: ${state.inflation.toFixed(1)}% · Chiến tranh/Thuế quan: ${state.warActive ? 'Bật' : 'Tắt'}. Giống như "bị đánh thêm thuế nhập khẩu & tăng giá nguyên liệu".`,
+            up: 'Ví dụ: Thuế tăng, linh kiện đắt → biên lợi nhuận bị bóp nghẹt → SPX giảm.',
+            down: 'Ví dụ: Thuế giảm, chuỗi cung ứng trơn tru → SPX tăng.'
+          },
+          stock_credit_flow: {
+            info: `Dòng vốn ETF: ${state.etfFlow >= 0 ? '+' : ''}${state.etfFlow}M$/ngày · VIX: ${Math.round(state.vix)}. Dòng tín dụng và tiền quỹ đổ vào chứng khoán.`,
+            up: 'Ví dụ: Lương hưu, quỹ ETF đều đặn mua vào → thị trường có lực đỡ → SPX tăng.',
+            down: 'Ví dụ: Tín dụng siết, quỹ rút tiền → dễ xảy ra nhịp rũ bỏ → SPX giảm.'
+          },
+          smoon_buyback: {
+            info: 'Công ty tự bỏ tiền mua lại cổ phiếu của chính mình.',
+            up: 'Ví dụ: Giảm số lượng cổ phiếu lưu hành → mỗi cổ phiếu "đậm đặc" hơn → SPX tăng.',
+            down: 'Ví dụ: Cắt mua lại để giữ tiền mặt → mất bớt lực cầu → SPX giảm.'
+          },
+          smoon_vix: {
+            info: `Chỉ số sợ hãi VIX hiện ở mức ${Math.round(state.vix)} — kiểu "nhiệt kế đo độ hoảng loạn" của phố Wall.`,
+            up: 'Ví dụ: VIX vọt lên 30+ → dân mua bảo hiểm rủi ro ồ ạt → SPX giảm.',
+            down: 'Ví dụ: VIX hạ thấp → tâm lý êm ái → SPX tăng.'
+          },
+          smoon_macro_index: {
+            info: `Hệ danh mục đối chiếu (XAU $${usdFormatter.format(Math.round(state.goldSystem.sun.priceUsd))} · DXY ${state.dxy.toFixed(1)}) giúp soi xem tiền đang ở cổ phiếu hay trú ẩn.`,
+            up: 'Ví dụ: DXY & Vàng tăng mạnh → dòng tiền phòng thủ lấn át → SPX dễ chịu áp lực.',
+            down: 'Ví dụ: Áp lực trú ẩn hạ nhiệt → dòng tiền rủi ro quay lại → SPX tăng.'
+          }
+        };
+
+        const d = details[data.id] || {
+          info: 'Yếu tố tác động trực tiếp trong hệ mô phỏng vĩ mô.',
+          up: 'Thay đổi lực kéo/đẩy theo chiều hướng tác động của chỉ báo.',
+          down: 'Tạo hiệu ứng ngược lại lên dòng vốn và tâm lý thị trường.'
+        };
+        const btcImpactMap = {
+          btc_sun: { text: 'Đốm này tăng → BTC tăng (chính nó)', isUp: true },
+          fed_liquidity: { text: 'Đốm này tăng → BTC giảm', isUp: false },
+          etf_treasury: { text: 'Đốm này tăng → BTC tăng', isUp: true },
+          leverage_sentiment: { text: 'Đốm này tăng → BTC giảm (dễ quét thanh lý)', isUp: false },
+          energy_war: { text: 'Đốm này tăng → BTC giảm', isUp: false },
+          tech_halving: { text: 'Đốm này tăng → BTC tăng', isUp: true },
+          dxy_real_yield: { text: 'Đốm này tăng → BTC giảm', isUp: false },
+          stable_reg_liquidity: { text: 'Đốm này tăng → BTC tăng', isUp: true },
+          moon_gold_usd: { text: 'Đốm này tăng → BTC giảm', isUp: false },
+          moon_tips: { text: 'Đốm này tăng → BTC giảm', isUp: false },
+          moon_whales: { text: 'Đốm này tăng → BTC tăng', isUp: true },
+          moon_custody: { text: 'Đốm này tăng → BTC tăng', isUp: true },
+          xau_sun: { text: 'Đốm này tăng → Vàng tăng (chính nó)', isUp: true },
+          gold_real_yield: { text: 'Đốm này tăng → Vàng giảm', isUp: false },
+          gold_cb_buying: { text: 'Đốm này tăng → Vàng tăng', isUp: true },
+          gold_dxy: { text: 'Đốm này tăng → Vàng giảm', isUp: false },
+          gold_war_inflation: { text: 'Đốm này tăng → Vàng tăng', isUp: true },
+          gold_etf_physical: { text: 'Đốm này tăng → Vàng tăng', isUp: true },
+          gmoon_swap: { text: 'Đốm này tăng → Vàng giảm (nhẹ)', isUp: false },
+          gmoon_jewelry: { text: 'Đốm này tăng → Vàng tăng (nhẹ)', isUp: true },
+          gmoon_btc_link: { text: 'BTC tăng → Vàng giảm (nhẹ / đối chiếu)', isUp: false },
+          spx_sun: { text: 'Đốm này tăng → SPX tăng (chính nó)', isUp: true },
+          stock_earnings: { text: 'Đốm này tăng → SPX tăng', isUp: true },
+          stock_fed_yield: { text: 'Đốm này tăng → SPX giảm', isUp: false },
+          stock_ai_capex: { text: 'Đốm này tăng → SPX tăng', isUp: true },
+          stock_cpi_tariff: { text: 'Đốm này tăng → SPX giảm', isUp: false },
+          stock_credit_flow: { text: 'Đốm này tăng → SPX tăng', isUp: true },
+          smoon_buyback: { text: 'Đốm này tăng → SPX tăng', isUp: true },
+          smoon_vix: { text: 'Đốm này tăng → SPX giảm', isUp: false },
+          smoon_macro_index: { text: 'Đốm này tăng → SPX giảm (nhẹ / đối chiếu)', isUp: false }
+        };
+        const sysAssetLabel = state.activeSystem === 'gold' ? 'Vàng' : (state.activeSystem === 'stock' ? 'SPX' : 'BTC');
+        const impact = btcImpactMap[data.id] || { text: `Đốm này tăng → Tác động biến thiên lên ${sysAssetLabel}`, isUp: true };
+        const badgeColor = impact.isUp ? '#4ade80' : '#f87171';
+        const badgeBg = impact.isUp ? 'rgba(34, 197, 94, 0.14)' : 'rgba(239, 68, 68, 0.14)';
+        const badgeBorder = impact.isUp ? 'rgba(74, 222, 128, 0.45)' : 'rgba(248, 113, 113, 0.45)';
+
+        const liveMetricMap = {
+          btc_sun: `$${usdFormatter.format(Math.round(state.sun.priceUsd))} · ${formatVndBillion(state.sun.priceUsd)}`,
+          fed_liquidity: `${state.fedRate.toFixed(2)}% (Fed)`,
+          etf_treasury: `${state.etfFlow >= 0 ? '+' : ''}${state.etfFlow}M$/ngày`,
+          leverage_sentiment: `${state.leverage}% OI/đòn bẩy`,
+          energy_war: `CPI ${state.inflation.toFixed(1)}% · ${state.warActive ? 'Xung đột' : 'Ổn định'}`,
+          tech_halving: `3.125 BTC/block · F&G ${state.fearGreed}`,
+          dxy_real_yield: `DXY ${state.dxy.toFixed(1)} · TIPS ${state.realYield.toFixed(1)}%`,
+          stable_reg_liquidity: `${state.stableFlow >= 0 ? '+' : ''}${state.stableFlow}M$ · Pháp lý ${state.regScore >= 0 ? '+' : ''}${state.regScore}`,
+          moon_gold_usd: `XAU $${usdFormatter.format(Math.round(state.goldSystem.sun.priceUsd))} · DXY ${state.dxy.toFixed(1)}`,
+          moon_tips: `TIPS ${state.realYield.toFixed(1)}%`,
+          moon_whales: `MCap ~$${Math.round(state.sun.marketCapB)}B`,
+          moon_custody: `Sàn ${state.outageTimer > 0 ? 'Gián đoạn' : 'Hoạt động'}`,
+          xau_sun: `$${usdFormatter.format(Math.round(state.goldSystem.sun.priceUsd))}/oz`,
+          gold_real_yield: `TIPS ${state.realYield.toFixed(1)}%`,
+          gold_cb_buying: `Dự trữ ~$${Math.round(state.goldSystem.sun.marketCapB)}B`,
+          gold_dxy: `DXY ${state.dxy.toFixed(1)}`,
+          gold_war_inflation: `CPI ${state.inflation.toFixed(1)}%`,
+          gold_etf_physical: `FX 1 USD = ${usdFormatter.format(Math.round(usdToVndRate))}đ`,
+          gmoon_swap: `Lãi thực ${state.realYield.toFixed(1)}%`,
+          gmoon_jewelry: `XAU $${usdFormatter.format(Math.round(state.goldSystem.sun.priceUsd))}`,
+          gmoon_btc_link: `BTC $${usdFormatter.format(Math.round(state.sun.priceUsd))}`,
+          spx_sun: `${usdFormatter.format(Math.round(state.stockSystem.sun.priceUsd))} pts`,
+          stock_earnings: `P/E ${state.peRatio.toFixed(1)}x`,
+          stock_fed_yield: `Fed ${state.fedRate.toFixed(2)}% · TIPS ${state.realYield.toFixed(1)}%`,
+          stock_ai_capex: `VIX ${Math.round(state.vix)}`,
+          stock_cpi_tariff: `CPI ${state.inflation.toFixed(1)}%`,
+          stock_credit_flow: `ETF ${state.etfFlow >= 0 ? '+' : ''}${state.etfFlow}M$`,
+          smoon_buyback: `P/E ${state.peRatio.toFixed(1)}x`,
+          smoon_vix: `VIX ${Math.round(state.vix)}`,
+          smoon_macro_index: `XAU $${usdFormatter.format(Math.round(state.goldSystem.sun.priceUsd))} · DXY ${state.dxy.toFixed(1)}`
+        };
+        const liveMetric = liveMetricMap[data.id] || 'Đang cập nhật';
+        recordEntityMetricSnapshot(data.id, liveMetric);
+        const historyEntry = entityMetricHistory.get(data.id);
+        const historyList = historyEntry ? historyEntry.items : [];
+        const numericVals = historyList.map((h) => h.num).filter((n) => typeof n === 'number' && Number.isFinite(n));
+        const intradayRange = numericVals.length >= 2
+          ? ` · Trong ngày: thấp ${Math.min(...numericVals).toLocaleString('en-US', { maximumFractionDigits: 2 })} / cao ${Math.max(...numericVals).toLocaleString('en-US', { maximumFractionDigits: 2 })}`
+          : '';
+        const prevItem = historyList.length >= 2 ? historyList[historyList.length - 2] : null;
+        const currItem = historyList.length >= 1 ? historyList[historyList.length - 1] : null;
+        let latestDeltaHtml = '';
+        if (prevItem && currItem && typeof prevItem.num === 'number' && typeof currItem.num === 'number') {
+          const diff = currItem.num - prevItem.num;
+          const pct = prevItem.num !== 0 ? (diff / Math.abs(prevItem.num)) * 100 : 0;
+          const isPos = diff > 0;
+          const isNeg = diff < 0;
+          const dColor = isPos ? '#4ade80' : (isNeg ? '#f87171' : '#94a3b8');
+          const sign = isPos ? '+' : '';
+          const diffText = `${sign}${diff.toLocaleString('en-US', { maximumFractionDigits: 2 })} (${sign}${pct.toFixed(2)}%)`;
+          latestDeltaHtml = `<span style="display:inline-block; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:700; color:${dColor}; background:rgba(15,23,42,0.75); border:1px solid ${dColor}66;">Đổi gần nhất: ${diffText}</span>`;
+        } else if (currItem) {
+          latestDeltaHtml = `<span style="display:inline-block; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:600; color:#94a3b8; background:rgba(15,23,42,0.75); border:1px solid rgba(148,163,184,0.3);">Đổi gần nhất: Chưa có mốc trước</span>`;
+        }
+        const historyLine = historyList.length > 0
+          ? historyList.map((h) => `${h.time}: ${h.value}`).join(' → ')
+          : liveMetric;
+        const consequenceSummary = numericVals.length >= 2
+          ? (numericVals[numericVals.length - 1] > numericVals[numericVals.length - 2]
+              ? (impact.isUp ? `Hậu quả: đẩy áp lực tăng ${sysAssetLabel}` : `Hậu quả: siết thêm áp lực giảm ${sysAssetLabel}`)
+              : numericVals[numericVals.length - 1] < numericVals[numericVals.length - 2]
+                ? (impact.isUp ? `Hậu quả: giảm lực đẩy lên ${sysAssetLabel}` : `Hậu quả: hạ bớt áp lực đè ${sysAssetLabel}`)
+                : 'Hậu quả: giữ nguyên trạng thái')
+          : 'Hậu quả: chờ thêm mốc biến thiên';
+
+        return `<div><div style="display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-bottom:4px;"><span style="display:inline-block; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:700; color:${badgeColor}; background:${badgeBg}; border:1px solid ${badgeBorder};">${impact.text}</span><span style="display:inline-block; padding:2px 7px; border-radius:999px; font-size:10.5px; font-weight:700; color:#7dd3fc; background:rgba(14,165,233,0.14); border:1px solid rgba(125,211,252,0.4);">Chỉ số thực: ${liveMetric}</span>${latestDeltaHtml}</div><div style="margin-bottom:4px; font-size:10.5px; color:#94a3b8; white-space:normal; word-break:break-word;"><strong style="color:#cbd5e1;">Lịch sử hôm qua (${getYesterdayDateKey()}):</strong> ${historyLine}${intradayRange} · <span style="color:#fde047;">${consequenceSummary}</span></div><div style="margin-bottom:3px;"><strong style="color:#fef08a;">• Nói nôm na:</strong> ${d.info}</div><div style="margin-bottom:3px;"><strong style="color:#4ade80;">• Nếu tăng:</strong> ${d.up}</div><div><strong style="color:#f87171;">• Nếu giảm:</strong> ${d.down}</div></div>`;
+      }
+
+      function getYieldInfluenceLinks(selected) {
+        if (!selected || !selected.data) return [];
+        const id = selected.data.id;
+        const sys = getActiveSystemObjects();
+        const findById = (targetId) =>
+          sys.planets.find((p) => p.id === targetId) ||
+          sys.moons.find((m) => m.id === targetId) ||
+          (sys.sun.id === targetId ? sys.sun : null);
+
+        const map = {
+          btc_sun: ['fed_liquidity', 'etf_treasury', 'dxy_real_yield', 'energy_war', 'stable_reg_liquidity'],
+          fed_liquidity: ['dxy_real_yield', 'energy_war', 'etf_treasury', 'btc_sun'],
+          etf_treasury: ['fed_liquidity', 'stable_reg_liquidity', 'leverage_sentiment', 'btc_sun'],
+          leverage_sentiment: ['etf_treasury', 'stable_reg_liquidity', 'energy_war', 'btc_sun'],
+          energy_war: ['fed_liquidity', 'dxy_real_yield', 'moon_gold_usd', 'btc_sun'],
+          tech_halving: ['moon_whales', 'etf_treasury', 'btc_sun'],
+          dxy_real_yield: ['fed_liquidity', 'energy_war', 'moon_tips', 'btc_sun'],
+          stable_reg_liquidity: ['etf_treasury', 'moon_custody', 'leverage_sentiment', 'btc_sun'],
+          moon_gold_usd: ['energy_war', 'dxy_real_yield', 'btc_sun'],
+          moon_tips: ['fed_liquidity', 'energy_war', 'dxy_real_yield'],
+          moon_whales: ['tech_halving', 'etf_treasury', 'btc_sun'],
+          moon_custody: ['stable_reg_liquidity', 'leverage_sentiment'],
+          xau_sun: ['gold_real_yield', 'gold_dxy', 'gold_cb_buying', 'gold_war_inflation', 'gold_etf_physical'],
+          gold_real_yield: ['gold_dxy', 'gold_war_inflation', 'gmoon_swap', 'xau_sun'],
+          gold_cb_buying: ['gold_dxy', 'gold_war_inflation', 'xau_sun'],
+          gold_dxy: ['gold_real_yield', 'gold_cb_buying', 'gold_war_inflation', 'xau_sun'],
+          gold_war_inflation: ['gold_real_yield', 'gold_dxy', 'gold_cb_buying', 'xau_sun'],
+          gold_etf_physical: ['gold_real_yield', 'gmoon_jewelry', 'xau_sun'],
+          gmoon_swap: ['gold_real_yield', 'gold_dxy'],
+          gmoon_jewelry: ['gold_etf_physical', 'gold_war_inflation'],
+          gmoon_btc_link: ['gold_dxy', 'gold_real_yield', 'xau_sun'],
+          spx_sun: ['stock_earnings', 'stock_fed_yield', 'stock_ai_capex', 'stock_cpi_tariff', 'stock_credit_flow'],
+          stock_earnings: ['smoon_buyback', 'stock_ai_capex', 'stock_fed_yield', 'spx_sun'],
+          stock_fed_yield: ['stock_cpi_tariff', 'stock_earnings', 'stock_credit_flow', 'spx_sun'],
+          stock_ai_capex: ['stock_earnings', 'stock_fed_yield', 'spx_sun'],
+          stock_cpi_tariff: ['stock_fed_yield', 'stock_credit_flow', 'spx_sun'],
+          stock_credit_flow: ['stock_fed_yield', 'smoon_vix', 'stock_earnings', 'spx_sun'],
+          smoon_buyback: ['stock_earnings', 'stock_credit_flow'],
+          smoon_vix: ['stock_credit_flow', 'stock_cpi_tariff', 'spx_sun'],
+          smoon_macro_index: ['stock_fed_yield', 'stock_cpi_tariff', 'spx_sun']
+        };
+
+        const targets = map[id];
+        if (!targets) return [];
+        return targets.map((tId) => findById(tId)).filter(Boolean);
+      }
+
+      function updateInspectUI() {
+        const active = state.selectedItem || state.hoveredItem;
+        if (!active) {
+          inspectPill.classList.remove('is-visible');
+          if (!state.selectedItem) floatingInspectCard.classList.remove('is-visible');
+          return;
+        }
+        try {
+          const desc = getEntityExplanation(active);
+          inspectTitleEl.textContent = active.data.name;
+          inspectDescEl.innerHTML = desc;
+          inspectPill.classList.add('is-visible');
+
+          if (state.selectedItem) {
+            floatInspectTitleEl.textContent = state.selectedItem.data.name;
+            floatInspectDescEl.innerHTML = getEntityExplanation(state.selectedItem);
+            floatingInspectCard.classList.add('is-visible');
+          }
+        } catch (err) {
+          if (state.selectedItem) {
+            floatInspectTitleEl.textContent = state.selectedItem.data.name;
+            floatInspectDescEl.textContent = 'Đang cập nhật thông tin đốm.';
+            floatingInspectCard.classList.add('is-visible');
+          }
+          console.error('Inspect UI error:', err);
+        }
+      }
+
+      function generateStars() {
+        state.stars = Array.from({ length: 70 }, () => ({
+          x: Math.random(),
+          y: Math.random(),
+          r: 0.6 + Math.random() * 1.1,
+          a: 0.18 + Math.random() * 0.55
+        }));
+      }
+
+      function stepSimulation(dt) {
+        const cx = state.width * 0.5;
+        const cy = state.height * 0.46;
+        const activeSys = getActiveSystemObjects();
+        activeSys.sun.x = cx;
+        activeSys.sun.y = cy;
+
+        if (dt > 0) {
+          state.outageTimer = Math.max(0, state.outageTimer - dt);
+          state.quantumFudTimer = Math.max(0, state.quantumFudTimer - dt);
+          state.orbitStretch *= Math.pow(0.85, dt * 10);
+
+          if (state.daysPerSecond > 0) {
+            state.dayProgress += state.daysPerSecond * dt;
+            while (state.dayProgress >= 365) {
+              state.dayProgress -= 365;
+              state.yearIndex += 1;
+            }
+          }
+
+          const netForce = state.activeSystem === 'gold' ? computeGoldForceScore() : computeNetForceScore();
+          state.fearGreed = Math.max(5, Math.min(95, Math.round(50 + netForce * 0.65)));
+
+          if (!state.realDayMode) {
+            const sensitivity = state.activeSystem === 'gold' ? 0.0022 : 0.0038;
+            const drift = Math.max(-0.025, Math.min(0.025, netForce * sensitivity * dt));
+            activeSys.sun.targetPriceUsd = Math.max(state.activeSystem === 'gold' ? 900 : 8000, activeSys.sun.targetPriceUsd * (1 + drift));
+          }
+          activeSys.sun.priceUsd += (activeSys.sun.targetPriceUsd - activeSys.sun.priceUsd) * Math.min(1, dt * 3.2);
+          activeSys.sun.marketCapB = state.activeSystem === 'gold'
+            ? (activeSys.sun.priceUsd / 3626) * 24600
+            : (activeSys.sun.priceUsd / 45188) * 898;
+        }
+
+        const speedMult = state.daysPerSecond === 0 ? 0 : Math.max(0.25, state.daysPerSecond / 24);
+        const stretch = 1 + state.orbitStretch;
+
+        for (const p of activeSys.planets) {
+          if (dt > 0 && speedMult > 0) {
+            p.angle += p.baseOmega * speedMult * dt;
+            p.trail.push({ x: p.x, y: p.y });
+            if (p.trail.length > 26) p.trail.shift();
+          } else if (speedMult === 0) {
+            p.trail.length = 0;
+          }
+          p.x = cx + Math.cos(p.angle) * p.orbitA * state.scale * stretch;
+          p.y = cy + Math.sin(p.angle) * p.orbitB * state.scale * stretch;
+        }
+
+        for (const m of activeSys.moons) {
+          const parent = activeSys.planets.find((p) => p.id === m.planetId) || activeSys.planets[0];
+          if (!parent) continue;
+          if (dt > 0 && speedMult > 0) {
+            m.angle += m.baseOmega * speedMult * dt;
+            m.trail.push({ x: m.x, y: m.y });
+            if (m.trail.length > 14) m.trail.shift();
+          } else if (speedMult === 0) {
+            m.trail.length = 0;
+          }
+          m.x = parent.x + Math.cos(m.angle) * m.orbitR * state.scale;
+          m.y = parent.y + Math.sin(m.angle) * m.orbitR * state.scale;
+        }
+
+        if (dt > 0 && speedMult > 0 && activeSys.planets.length >= 2) {
+          state.flowSpawnAcc += dt * (state.warActive ? 4.5 : 2.2);
+          while (state.flowSpawnAcc >= 1) {
+            state.flowSpawnAcc -= 1;
+            const dom = state.activeSystem === 'btc' ? getDominantBtcForce() : null;
+            const domPlanet = dom ? activeSys.planets.find((p) => p.id === dom.id) : null;
+            const riskOn = state.fearGreed >= 50 && !state.warActive;
+            const fromP = domPlanet || (riskOn ? activeSys.planets[Math.floor(Math.random() * activeSys.planets.length)] : activeSys.planets[2]);
+            const toP = riskOn ? activeSys.sun : (activeSys.planets[3] || activeSys.planets[0]);
+            spawnCapitalFlow(fromP, toP, fromP.rgb, 0.9 + Math.random() * 0.5);
+          }
+        }
+
+        for (let i = state.capitalFlows.length - 1; i >= 0; i--) {
+          const f = state.capitalFlows[i];
+          if (dt > 0 && speedMult > 0) f.t += f.speed * speedMult * dt;
+          if (f.t >= 1) state.capitalFlows.splice(i, 1);
+        }
+
+        for (let i = state.mergeWaves.length - 1; i >= 0; i--) {
+          const w = state.mergeWaves[i];
+          w.radius += (w.maxRadius - w.radius) * 0.08 + 1.4;
+          w.alpha -= 0.022;
+          if (w.alpha <= 0 || w.radius >= w.maxRadius) state.mergeWaves.splice(i, 1);
+        }
+
+        for (let i = state.floatingPlusOnes.length - 1; i >= 0; i--) {
+          const fx = state.floatingPlusOnes[i];
+          const target = findEntityCoordsById(fx.id);
+          if (dt > 0) {
+            fx.life += dt;
+            fx.y += fx.vy * dt;
+            fx.alpha = Math.max(0, 1 - fx.life / fx.maxLife);
+          }
+          if (target) fx.x = target.x + (target.radius || 4) + 10;
+          if (fx.life >= fx.maxLife) state.floatingPlusOnes.splice(i, 1);
+        }
+
+        btcPriceUsdEl.textContent = `$${usdFormatter.format(Math.round(state.sun.priceUsd))}`;
+        btcPriceVndEl.textContent = formatVndBillion(state.sun.priceUsd);
+        goldPriceUsdEl.textContent = `$${usdFormatter.format(Math.round(state.goldSystem.sun.priceUsd))}`;
+        spxPriceUsdEl.textContent = `${usdFormatter.format(Math.round(state.stockSystem.sun.priceUsd))}`;
+
+        if (dominantForceValEl) {
+          if (state.activeSystem === 'btc') {
+            const dom = getDominantBtcForce();
+            const sign = dom.score >= 0 ? '↑' : '↓';
+            dominantForceValEl.textContent = `${dom.label} (${sign}${Math.abs(dom.score).toFixed(1)})`;
+            dominantForceValEl.style.color = dom.score >= 0 ? '#4ade80' : '#f87171';
+          } else if (state.activeSystem === 'gold') {
+            const gScore = computeGoldForceScore();
+            dominantForceValEl.textContent = `TIPS/DXY (${gScore >= 0 ? '↑' : '↓'}${Math.abs(gScore).toFixed(1)})`;
+            dominantForceValEl.style.color = gScore >= 0 ? '#fde047' : '#f87171';
+          } else {
+            const sScore = computeStockForceScore();
+            dominantForceValEl.textContent = `EPS/VIX (${sScore >= 0 ? '↑' : '↓'}${Math.abs(sScore).toFixed(1)})`;
+            dominantForceValEl.style.color = sScore >= 0 ? '#67e8f9' : '#f87171';
+          }
+        }
+
+        const mood = state.fearGreed >= 65 ? 'Tham lam' : state.fearGreed <= 35 ? 'Sợ hãi' : 'Trung lập';
+        fearGreedValEl.textContent = `${state.fearGreed} · ${mood}`;
+        fearGreedValEl.style.color = state.fearGreed >= 55 ? '#4ade80' : state.fearGreed <= 40 ? '#f87171' : '#fef08a';
+        yearCounterEl.textContent = `${state.yearIndex}`;
+        dayCounterEl.textContent = `${Math.floor(state.dayProgress) % 365}`;
+      }
+
+      let lastTime = performance.now();
+      function renderFrame(now) {
+        try {
+          const dt = Math.min(Math.max((now - lastTime) / 1000, 0), 0.05);
+          lastTime = now;
+          stepSimulation(dt);
+
+          const w = state.width;
+          const h = state.height;
+          const cx = w * 0.5;
+          const cy = h * 0.46;
+          const activeSys = getActiveSystemObjects();
+          const stretch = 1 + state.orbitStretch;
+
+          ctx.clearRect(0, 0, w, h);
+
+          for (const st of state.stars) {
+            ctx.beginPath();
+            ctx.arc(st.x * w, st.y * h, st.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(226, 232, 240, ${st.a})`;
+            ctx.fill();
+          }
+
+          ctx.save();
+          ctx.setLineDash([3, 6]);
+          ctx.lineWidth = 1;
+          for (const p of activeSys.planets) {
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, p.orbitA * state.scale * stretch, p.orbitB * state.scale * stretch, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(${p.rgb.r}, ${p.rgb.g}, ${p.rgb.b}, 0.16)`;
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          for (const f of state.capitalFlows) {
+            const fx = f.fromX + (f.toX - f.fromX) * f.t;
+            const fy = f.fromY + (f.toY - f.fromY) * f.t;
+            const alpha = Math.max(0, 1 - f.t * 0.78);
+            ctx.beginPath();
+            ctx.arc(fx, fy, 1.35, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${f.rgb.r}, ${f.rgb.g}, ${f.rgb.b}, ${alpha})`;
+            ctx.fill();
+          }
+
+          for (const wave of state.mergeWaves) {
+            ctx.beginPath();
+            ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(${wave.rgb.r}, ${wave.rgb.g}, ${wave.rgb.b}, ${Math.max(wave.alpha, 0)})`;
+            ctx.lineWidth = wave.lineWidth || 2;
+            ctx.stroke();
+          }
+
+          for (const fx of state.floatingPlusOnes) {
+            ctx.save();
+            ctx.font = '800 12px Inter, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillStyle = `rgba(74, 222, 128, ${fx.alpha})`;
+            ctx.shadowColor = `rgba(34, 197, 94, ${fx.alpha * 0.8})`;
+            ctx.shadowBlur = 8;
+            ctx.fillText('+1', fx.x, fx.y);
+            ctx.restore();
+          }
+
+          if (state.selectedItem) {
+            const linkedNodes = getYieldInfluenceLinks(state.selectedItem);
+            if (linkedNodes.length > 0) {
+              const src = state.selectedItem.data;
+              ctx.save();
+              ctx.setLineDash([5, 5]);
+              ctx.lineWidth = 1.6;
+              for (const target of linkedNodes) {
+                const grad = ctx.createLinearGradient(src.x, src.y, target.x, target.y);
+                grad.addColorStop(0, `rgba(${src.rgb.r}, ${src.rgb.g}, ${src.rgb.b}, 0.92)`);
+                grad.addColorStop(1, `rgba(${target.rgb.r}, ${target.rgb.g}, ${target.rgb.b}, 0.88)`);
+                ctx.beginPath();
+                ctx.moveTo(src.x, src.y);
+                ctx.lineTo(target.x, target.y);
+                ctx.strokeStyle = grad;
+                ctx.stroke();
+
+                ctx.setLineDash([]);
+                ctx.beginPath();
+                ctx.arc(target.x, target.y, (target.radius || 4) * Math.max(0.9, state.scale) + 6, 0, Math.PI * 2);
+                ctx.strokeStyle = `rgba(${target.rgb.r}, ${target.rgb.g}, ${target.rgb.b}, 0.85)`;
+                ctx.stroke();
+                ctx.setLineDash([5, 5]);
+              }
+              ctx.restore();
+            }
+          }
+
+          const basePrice = state.activeSystem === 'gold' ? 3626 : (state.activeSystem === 'stock' ? 5880 : 45188);
+          const forceNow = state.activeSystem === 'gold'
+            ? computeGoldForceScore()
+            : state.activeSystem === 'stock'
+              ? computeStockForceScore()
+              : computeNetForceScore();
+          const forceScale = state.activeSystem === 'btc'
+            ? Math.max(0.5, Math.min(0.95, 0.85 + forceNow * 0.008))
+            : Math.max(0.62, Math.min(1.12, 1 + forceNow * 0.008));
+          const sunR = activeSys.sun.radius
+            * Math.max(0.75, state.scale)
+            * Math.sqrt(Math.max(0.85, Math.min(1.45, activeSys.sun.priceUsd / basePrice)))
+            * forceScale;
+
+          const sunHalo = ctx.createRadialGradient(cx, cy, sunR * 0.15, cx, cy, sunR * 4.2);
+          sunHalo.addColorStop(0, 'rgba(254, 249, 195, 0.96)');
+          sunHalo.addColorStop(0.32, state.activeSystem === 'gold' ? 'rgba(250, 204, 21, 0.45)' : 'rgba(247, 147, 26, 0.45)');
+          sunHalo.addColorStop(1, 'rgba(247, 147, 26, 0)');
+          ctx.beginPath();
+          ctx.arc(cx, cy, sunR * 4.2, 0, Math.PI * 2);
+          ctx.fillStyle = sunHalo;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, sunR, 0, Math.PI * 2);
+          ctx.fillStyle = state.activeSystem === 'gold' ? '#facc15' : '#f7931a';
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, sunR * 0.48, 0, Math.PI * 2);
+          ctx.fillStyle = '#fef9c3';
+          ctx.fill();
+
+          ctx.font = '700 10.5px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fef08a';
+          ctx.fillText(`${activeSys.sun.shortLabel} · $${usdFormatter.format(Math.round(activeSys.sun.priceUsd))}`, cx, cy + sunR + 7);
+
+          for (const p of activeSys.planets) {
+            const pr = p.radius * Math.max(0.8, state.scale);
+            if (p.trail.length > 1) {
+              const tail = p.trail[0];
+              const head = p.trail[p.trail.length - 1];
+              const trailGrad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+              trailGrad.addColorStop(0, `rgba(${p.rgb.r}, ${p.rgb.g}, ${p.rgb.b}, 0)`);
+              trailGrad.addColorStop(1, `rgba(${p.rgb.r}, ${p.rgb.g}, ${p.rgb.b}, 0.58)`);
+              ctx.beginPath();
+              ctx.moveTo(tail.x, tail.y);
+              for (let i = 1; i < p.trail.length; i++) ctx.lineTo(p.trail[i].x, p.trail[i].y);
+              ctx.strokeStyle = trailGrad;
+              ctx.lineWidth = Math.max(pr * 0.75, 1.2);
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.stroke();
+            }
+
+            const pGlow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, pr * 3.4);
+            pGlow.addColorStop(0, `rgba(${p.rgb.r}, ${p.rgb.g}, ${p.rgb.b}, 0.72)`);
+            pGlow.addColorStop(0.5, `rgba(${p.rgb.r}, ${p.rgb.g}, ${p.rgb.b}, 0.22)`);
+            pGlow.addColorStop(1, `rgba(${p.rgb.r}, ${p.rgb.g}, ${p.rgb.b}, 0)`);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, pr * 3.4, 0, Math.PI * 2);
+            ctx.fillStyle = pGlow;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, pr, 0, Math.PI * 2);
+            ctx.fillStyle = `rgb(${p.rgb.r}, ${p.rgb.g}, ${p.rgb.b})`;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, pr * 0.48, 0, Math.PI * 2);
+            ctx.fillStyle = p.coreColor;
+            ctx.fill();
+
+            ctx.font = '600 9.5px Inter, sans-serif';
+            ctx.fillStyle = p.coreColor;
+            ctx.fillText(p.shortLabel, p.x, p.y - pr - 5);
+          }
+
+          for (const m of activeSys.moons) {
+            const mr = m.radius * Math.max(0.85, state.scale);
+            const mGlow = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, mr * 3.2);
+            mGlow.addColorStop(0, `rgba(${m.rgb.r}, ${m.rgb.g}, ${m.rgb.b}, 0.68)`);
+            mGlow.addColorStop(1, `rgba(${m.rgb.r}, ${m.rgb.g}, ${m.rgb.b}, 0)`);
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, mr * 3.2, 0, Math.PI * 2);
+            ctx.fillStyle = mGlow;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, mr, 0, Math.PI * 2);
+            ctx.fillStyle = `rgb(${m.rgb.r}, ${m.rgb.g}, ${m.rgb.b})`;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(m.x, m.y, mr * 0.45, 0, Math.PI * 2);
+            ctx.fillStyle = '#f8fafc';
+            ctx.fill();
+          }
+        } catch (err) {
+          if (liveStatusTextEl) {
+            liveStatusTextEl.textContent = `Lỗi render: ${err && err.message ? err.message : 'không xác định'}`;
+            liveStatusTextEl.style.color = '#f87171';
+          }
+        }
+        requestAnimationFrame(renderFrame);
+      }
+
+      btnToggleHud.addEventListener('click', () => {
+        const collapsed = hudLayer.classList.toggle('is-collapsed');
+        btnToggleHud.setAttribute('aria-expanded', String(!collapsed));
+        toggleHudLabel.textContent = collapsed ? 'Bảng điều khiển' : 'Thu gọn';
+        toggleHudChevron.textContent = collapsed ? '▲' : '▼';
+      });
+
+      btnCloseAllHud.addEventListener('click', () => {
+        stage.classList.add('is-hud-hidden');
+      });
+
+      btnReopenAllHud.addEventListener('click', () => {
+        stage.classList.remove('is-hud-hidden');
+      });
+
+      btnCloseInspect.addEventListener('click', () => {
+        state.selectedItem = null;
+        floatingInspectCard.classList.remove('is-visible');
+        updateInspectUI();
+      });
+
+      if (btnClearHistory) {
+        btnClearHistory.addEventListener('click', () => {
+          impactHistory.length = 0;
+          renderImpactHistory();
+        });
+      }
+
+      btnSwitchSystem.addEventListener('click', () => {
+        const next = state.activeSystem === 'btc'
+          ? 'gold'
+          : state.activeSystem === 'gold'
+            ? 'stock'
+            : 'btc';
+        switchSystem(next);
+      });
+
+      if (btnStockSystem) {
+        btnStockSystem.addEventListener('click', () => {
+          switchSystem('stock');
+        });
+      }
+
+      if (btnBackBtc) {
+        btnBackBtc.addEventListener('click', () => {
+          switchSystem(state.activeSystem === 'btc' ? 'gold' : 'btc');
+        });
+      }
+
+      btnLiveFeed.addEventListener('click', () => {
+        state.liveFeedEnabled = !state.liveFeedEnabled;
+        btnLiveFeed.classList.toggle('is-active', state.liveFeedEnabled);
+        btnLiveFeed.textContent = state.liveFeedEnabled ? '📡 Live: Đang bật' : '📡 Live: Tắt';
+        if (state.liveFeedEnabled) fetchLivePrices();
+      });
+
+      btnSyncNow.addEventListener('click', () => {
+        fetchLivePrices();
+      });
+
+      btnRealDay.addEventListener('click', () => {
+        state.realDayMode = !state.realDayMode;
+        btnRealDay.classList.toggle('is-active', state.realDayMode);
+        if (state.realDayMode) {
+          state.liveFeedEnabled = true;
+          btnLiveFeed.classList.add('is-active');
+          btnLiveFeed.textContent = '📡 Live: Đang bật';
+          state.daysPerSecond = 1;
+          document.querySelectorAll('.speed-btn[data-days]').forEach((b) => {
+            b.classList.toggle('is-active', b.getAttribute('data-days') === '1');
+          });
+          fetchLivePrices();
+          showEventBanner('📅 Chế độ 1 ngày thực: tắt drift giả lập, đồng bộ giá live.', '#4ade80');
+        } else {
+          showEventBanner('📅 Đã tắt chế độ 1 ngày thực.', '#cbd5e1');
+        }
+      });
+
+      function shiftSimulationDays(deltaDays) {
+        const totalDays = Math.max(0, (state.yearIndex - 1) * 365 + state.dayProgress + deltaDays);
+        state.yearIndex = Math.floor(totalDays / 365) + 1;
+        state.dayProgress = totalDays % 365;
+        stepSimulation(0);
+      }
+
+      btnDayPrev.addEventListener('click', () => shiftSimulationDays(-1));
+      btnDayNext.addEventListener('click', () => shiftSimulationDays(1));
+      btnDayMonth.addEventListener('click', () => shiftSimulationDays(30));
+
+      const bindRange = (inputId, labelId, key, fmt) => {
+        const input = document.getElementById(inputId);
+        const label = document.getElementById(labelId);
+        if (!input || !label) return;
+        input.addEventListener('input', () => {
+          const val = parseFloat(input.value);
+          if (Number.isFinite(val)) {
+            state[key] = val;
+            label.textContent = fmt(val);
+            addImpactHistory(`Chỉnh ${key}: ${fmt(val)}`, '#93c5fd');
+          }
+        });
+      };
+      bindRange('fed-rate-range', 'fed-rate-val', 'fedRate', (v) => `${v.toFixed(2)}%`);
+      bindRange('etf-flow-range', 'etf-flow-val', 'etfFlow', (v) => `${v >= 0 ? '+' : ''}${v}`);
+      bindRange('leverage-range', 'leverage-val', 'leverage', (v) => `${v}%`);
+      bindRange('inflation-range', 'inflation-val', 'inflation', (v) => `${v.toFixed(1)}%`);
+      bindRange('dxy-range', 'dxy-val', 'dxy', (v) => v.toFixed(1));
+      bindRange('real-yield-range', 'real-yield-val', 'realYield', (v) => `${v.toFixed(1)}%`);
+      bindRange('stable-flow-range', 'stable-flow-val', 'stableFlow', (v) => `${v >= 0 ? '+' : ''}${v}`);
+      bindRange('reg-score-range', 'reg-score-val', 'regScore', (v) => `${v >= 0 ? '+' : ''}${v}`);
+      bindRange('vix-range', 'vix-val', 'vix', (v) => `${Math.round(v)}`);
+      bindRange('pe-range', 'pe-val', 'peRatio', (v) => `${v.toFixed(1)}x`);
+
+      document.getElementById('btn-sc-liquidity').addEventListener('click', () => {
+        state.fedRate = 2.5; state.etfFlow = 950; state.stableFlow = 650; state.orbitStretch = -0.06;
+        showEventBanner('💧 Bơm thanh khoản toàn cầu', '#4ade80');
+      });
+      document.getElementById('btn-sc-stable').addEventListener('click', () => {
+        state.stableFlow = 800; state.regScore = 70;
+        showEventBanner('🪙 Đúc Stablecoin & nới pháp lý', '#22d3ee');
+      });
+      document.getElementById('btn-sc-dxy').addEventListener('click', () => {
+        state.dxy = 111.5; state.realYield = 3.1; state.orbitStretch = 0.08;
+        showEventBanner('💵 DXY & lợi suất thực tăng', '#fb923c');
+      });
+      document.getElementById('btn-sc-war').addEventListener('click', () => {
+        state.warActive = !state.warActive; state.inflation = state.warActive ? 7.8 : 3.2;
+        showEventBanner(state.warActive ? '⚔ Bật kịch bản Chiến tranh & Dầu tăng' : '🕊 Tắt Chiến tranh', '#f87171');
+      });
+      document.getElementById('btn-sc-outage').addEventListener('click', () => {
+        state.outageTimer = 14;
+        showEventBanner('🔌 Sự cố sàn & sổ lệnh', '#c084fc');
+      });
+      document.getElementById('btn-sc-halving').addEventListener('click', () => {
+        state.sun.targetPriceUsd *= 1.18;
+        spawnWave(state.width * 0.5, state.height * 0.46, 190, { r: 250, g: 204, b: 21 }, 2.5);
+        showEventBanner('⚡ Cú sốc Halving', '#fef08a');
+      });
+      document.getElementById('btn-sc-earnings').addEventListener('click', () => {
+        state.vix = 13;
+        state.peRatio = 24.5;
+        state.etfFlow = Math.max(state.etfFlow, 650);
+        state.stockSystem.sun.targetPriceUsd *= 1.06;
+        spawnWave(state.width * 0.5, state.height * 0.46, 170, { r: 34, g: 211, b: 238 }, 2.2);
+        showEventBanner('📊 Bùng nổ EPS & AI: VIX hạ nhiệt, hỗ trợ SPX', '#67e8f9');
+      });
+      document.getElementById('btn-sc-tariff').addEventListener('click', () => {
+        state.vix = 34;
+        state.peRatio = 19.5;
+        state.inflation = Math.max(state.inflation, 5.4);
+        state.orbitStretch = 0.06;
+        spawnWave(state.width * 0.5, state.height * 0.46, 180, { r: 248, g: 113, b: 113 }, 2.2);
+        showEventBanner('🏛 Thuế quan & VIX vọt: Áp lực định giá lên SPX', '#fca5a5');
+      });
+
+      document.querySelectorAll('.speed-btn[data-days]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.daysPerSecond = parseFloat(btn.getAttribute('data-days')) || 0;
+          document.querySelectorAll('.speed-btn[data-days]').forEach((b) => b.classList.toggle('is-active', b === btn));
+        });
+      });
+
+      document.getElementById('btn-reset-all').addEventListener('click', () => {
+        const fresh = createInitialStateData();
+        state.activeSystem = 'btc';
+        state.realDayMode = false;
+        btnRealDay.classList.remove('is-active');
+        btnSwitchSystem.textContent = '☀️ Hệ: BTC';
+        state.sun = fresh.sun;
+        state.planets = fresh.planets;
+        state.moons = fresh.moons;
+        state.fedRate = 4.5;
+        state.etfFlow = 120;
+        state.leverage = 55;
+        state.inflation = 3.2;
+        state.dxy = 104.5;
+        state.realYield = 1.9;
+        state.stableFlow = 140;
+        state.regScore = 15;
+        state.vix = 16;
+        state.peRatio = 22.5;
+        state.warActive = false;
+        state.outageTimer = 0;
+        state.quantumFudTimer = 0;
+        state.orbitStretch = 0;
+        const vixRange = document.getElementById('vix-range');
+        const vixVal = document.getElementById('vix-val');
+        const peRange = document.getElementById('pe-range');
+        const peVal = document.getElementById('pe-val');
+        if (vixRange) vixRange.value = '16';
+        if (vixVal) vixVal.textContent = '16';
+        if (peRange) peRange.value = '22.5';
+        if (peVal) peVal.textContent = '22.5x';
+        state.goldSystem = createGoldSystemData();
+        state.stockSystem = createStockSystemData();
+        state.capitalFlows = [];
+        state.selectedItem = null;
+        floatingInspectCard.classList.remove('is-visible');
+        updateInspectUI();
+      });
+
+      canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        state.hoveredItem = findEntityAt(e.clientX - rect.left, e.clientY - rect.top);
+        updateInspectUI();
+      });
+
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const found = findEntityAt(e.clientX - rect.left, e.clientY - rect.top);
+        if (found && found.type === 'moon' && found.data.id === 'moon_gold_usd' && state.activeSystem === 'btc') {
+          switchSystem('gold');
+          return;
+        }
+        state.selectedItem = found;
+        if (found) {
+          spawnWave(found.data.x, found.data.y, 60, found.data.rgb, 1.8);
+          const links = getYieldInfluenceLinks(found);
+          if (links.length > 0) {
+            const names = links.map((n) => n.shortLabel || n.name).join(', ');
+            showEventBanner(`🔗 ${found.data.name} liên kết với: ${names}`, '#67e8f9');
+          }
+        }
+        updateInspectUI();
+      });
+
+      window.addEventListener('error', (ev) => {
+        if (liveStatusTextEl && ev && ev.message) {
+          liveStatusTextEl.textContent = `Lỗi JS: ${ev.message}`;
+          liveStatusTextEl.style.color = '#f87171';
+        }
+      });
+
+      window.addEventListener('resize', syncCanvasSize);
+      syncCanvasSize();
+      generateStars();
+      stepSimulation(0);
+      fetchLivePrices();
+      setInterval(() => {
+        if (state.liveFeedEnabled) fetchLivePrices();
+      }, 15000);
+      requestAnimationFrame(renderFrame);
+    })();
+  </script>
+</body>
+</html>
